@@ -1,0 +1,284 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#define MAX_PRODUCTS 100
+#define MAX_CART 100
+#define MAX_USERS 50
+
+// ---------------------- STRUCTURES -------------------------
+struct Product {
+    int id;
+    char name[50];
+    char category[30];
+    float price;
+    int stock;
+};
+
+struct CartItem {
+    struct Product product;
+    int quantity;
+};
+
+struct User {
+    char username[30];
+    char password[20];
+};
+
+// ---------------------- FUNCTION PROTOTYPES ----------------
+void registerUser(struct User users[], int *userCount);
+int loginUser(struct User users[], int userCount);
+void displayProducts(struct Product products[], int count);
+void addToCart(struct Product products[], int productCount, struct CartItem cart[], int *cartCount);
+void viewCart(struct CartItem cart[], int cartCount);
+void checkout(struct CartItem cart[], int *cartCount, struct User currentUser);
+void searchProduct(struct Product products[], int count);
+void saveBillToFile(struct CartItem cart[], int cartCount, float total, struct User currentUser);
+
+// ---------------------- MAIN FUNCTION ----------------------
+int main() {
+    struct Product products[MAX_PRODUCTS] = {
+        {1, "Laptop", "Electronics", 55000.0, 10},
+        {2, "Smartphone", "Electronics", 25000.0, 15},
+        {3, "Headphones", "Electronics", 1500.0, 20},
+        {4, "Jeans", "Fashion", 1200.0, 30},
+        {5, "T-Shirt", "Fashion", 700.0, 25},
+        {6, "Notebook", "Stationery", 80.0, 100},
+        {7, "Pen", "Stationery", 20.0, 200}
+    };
+    int productCount = 7;
+
+    struct CartItem cart[MAX_CART];
+    int cartCount = 0;
+
+    struct User users[MAX_USERS];
+    int userCount = 0;
+    int choice, loggedIn = 0;
+    struct User currentUser;
+
+    printf("=============================================\n");
+    printf("      🛒 WELCOME TO ONLINE SHOPPING SYSTEM 🛍️\n");
+    printf("=============================================\n");
+
+    while (!loggedIn) {
+        printf("\n1. Register\n2. Login\nEnter choice: ");
+        scanf("%d", &choice);
+        switch (choice) {
+            case 1:
+                registerUser(users, &userCount);
+                break;
+            case 2:
+                loggedIn = loginUser(users, userCount);
+                if (loggedIn) currentUser = users[loggedIn - 1];
+                break;
+            default:
+                printf("Invalid choice!\n");
+        }
+    }
+
+    printf("\nWelcome, %s! 🎉\n", currentUser.username);
+
+    while (1) {
+        printf("\n========== MAIN MENU ==========\n");
+        printf("1. View All Products\n");
+        printf("2. Search Product\n");
+        printf("3. Add to Cart\n");
+        printf("4. View Cart\n");
+        printf("5. Checkout\n");
+        printf("6. Exit\n");
+        printf("Enter your choice: ");
+        scanf("%d", &choice);
+
+        switch (choice) {
+            case 1:
+                displayProducts(products, productCount);
+                break;
+            case 2:
+                searchProduct(products, productCount);
+                break;
+            case 3:
+                addToCart(products, productCount, cart, &cartCount);
+                break;
+            case 4:
+                viewCart(cart, cartCount);
+                break;
+            case 5:
+                checkout(cart, &cartCount, currentUser);
+                break;
+            case 6:
+                printf("\nThank you for shopping with us, %s! 😊\n", currentUser.username);
+                exit(0);
+            default:
+                printf("Invalid choice! Try again.\n");
+        }
+    }
+
+    return 0;
+}
+
+// ---------------------- USER SYSTEM -------------------------
+void registerUser(struct User users[], int *userCount) {
+    struct User newUser;
+    printf("\n--- User Registration ---\n");
+    printf("Enter Username: ");
+    scanf("%s", newUser.username);
+    printf("Enter Password: ");
+    scanf("%s", newUser.password);
+
+    users[*userCount] = newUser;
+    (*userCount)++;
+
+    printf("✅ Registration successful!\n");
+}
+
+int loginUser(struct User users[], int userCount) {
+    char username[30], password[20];
+    printf("\n--- User Login ---\n");
+    printf("Username: ");
+    scanf("%s", username);
+    printf("Password: ");
+    scanf("%s", password);
+
+    for (int i = 0; i < userCount; i++) {
+        if (strcmp(users[i].username, username) == 0 && strcmp(users[i].password, password) == 0) {
+            printf("✅ Login successful!\n");
+            return i + 1;
+        }
+    }
+    printf("❌ Invalid username or password!\n");
+    return 0;
+}
+
+// ---------------------- SHOP FUNCTIONS ----------------------
+void displayProducts(struct Product products[], int count) {
+    printf("\nAvailable Products:\n");
+    printf("ID\tProduct\t\tCategory\tPrice\tStock\n");
+    printf("---------------------------------------------\n");
+    for (int i = 0; i < count; i++) {
+        printf("%d\t%-12s\t%-10s\t%.2f\t%d\n", products[i].id, products[i].name, products[i].category, products[i].price, products[i].stock);
+    }
+}
+
+void searchProduct(struct Product products[], int count) {
+    char search[50];
+    printf("\nEnter product name to search: ");
+    scanf("%s", search);
+
+    printf("\nSearch Results:\n");
+    printf("ID\tProduct\t\tCategory\tPrice\tStock\n");
+    printf("---------------------------------------------\n");
+
+    int found = 0;
+    for (int i = 0; i < count; i++) {
+        if (strstr(products[i].name, search)) {
+            printf("%d\t%-12s\t%-10s\t%.2f\t%d\n", products[i].id, products[i].name, products[i].category, products[i].price, products[i].stock);
+            found = 1;
+        }
+    }
+
+    if (!found) printf("❌ No products found matching '%s'\n", search);
+}
+
+void addToCart(struct Product products[], int productCount, struct CartItem cart[], int *cartCount) {
+    int id, qty, found = 0;
+    displayProducts(products, productCount);
+    printf("\nEnter Product ID to add: ");
+    scanf("%d", &id);
+    printf("Enter Quantity: ");
+    scanf("%d", &qty);
+
+    for (int i = 0; i < productCount; i++) {
+        if (products[i].id == id) {
+            found = 1;
+            if (qty > products[i].stock) {
+                printf("❌ Not enough stock available!\n");
+                return;
+            }
+            cart[*cartCount].product = products[i];
+            cart[*cartCount].quantity = qty;
+            (*cartCount)++;
+            products[i].stock -= qty;
+            printf("\n✅ %s added to cart (Qty: %d)\n", products[i].name, qty);
+            break;
+        }
+    }
+
+    if (!found)
+        printf("❌ Invalid Product ID!\n");
+}
+
+void viewCart(struct CartItem cart[], int cartCount) {
+    if (cartCount == 0) {
+        printf("\n🛒 Your cart is empty!\n");
+        return;
+    }
+
+    printf("\nYour Shopping Cart:\n");
+    printf("Product\t\tQuantity\tPrice\tTotal\n");
+    printf("---------------------------------------------\n");
+    float total = 0;
+    for (int i = 0; i < cartCount; i++) {
+        float itemTotal = cart[i].product.price * cart[i].quantity;
+        printf("%-12s\t%d\t\t%.2f\t%.2f\n", cart[i].product.name, cart[i].quantity, cart[i].product.price, itemTotal);
+        total += itemTotal;
+    }
+    printf("---------------------------------------------\n");
+    printf("Cart Total: ₹%.2f\n", total);
+}
+
+void checkout(struct CartItem cart[], int *cartCount, struct User currentUser) {
+    if (*cartCount == 0) {
+        printf("\nYour cart is empty!\n");
+        return;
+    }
+
+    float total = 0;
+    for (int i = 0; i < *cartCount; i++) {
+        total += cart[i].product.price * cart[i].quantity;
+    }
+
+    printf("\n========== CHECKOUT ==========\n");
+    printf("Total Amount: ₹%.2f\n", total);
+
+    // Apply discounts
+    if (total > 5000) {
+        printf("🎁 Discount Applied: 10%% OFF!\n");
+        total *= 0.9;
+    }
+
+    float gst = total * 0.18;
+    total += gst;
+
+    printf("GST (18%%): ₹%.2f\n", gst);
+    printf("Final Bill: ₹%.2f\n", total);
+    printf("Payment Successful ✅\n");
+
+    saveBillToFile(cart, *cartCount, total, currentUser);
+    *cartCount = 0;
+}
+
+void saveBillToFile(struct CartItem cart[], int cartCount, float total, struct User currentUser) {
+    time_t t;
+    time(&t);
+    FILE *fp = fopen("invoice.txt", "a");
+    if (fp == NULL) {
+        printf("Error saving invoice!\n");
+        return;
+    }
+
+    fprintf(fp, "==================== INVOICE ====================\n");
+    fprintf(fp, "Customer: %s\nDate: %s", currentUser.username, ctime(&t));
+    fprintf(fp, "-------------------------------------------------\n");
+    fprintf(fp, "Product\t\tQty\tPrice\tTotal\n");
+
+    for (int i = 0; i < cartCount; i++) {
+        float itemTotal = cart[i].product.price * cart[i].quantity;
+        fprintf(fp, "%-12s\t%d\t%.2f\t%.2f\n", cart[i].product.name, cart[i].quantity, cart[i].product.price, itemTotal);
+    }
+    fprintf(fp, "-------------------------------------------------\n");
+    fprintf(fp, "Final Amount Paid: ₹%.2f\n\n", total);
+    fclose(fp);
+
+    printf("\n🧾 Invoice saved to 'invoice.txt'\n");
+}
